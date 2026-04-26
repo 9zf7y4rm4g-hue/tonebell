@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tonebell — Alarm Clock</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:           #0f0f13;
+      --card:         #1a1a24;
+      --card-border:  #2a2a38;
+      --accent:       #7c6af7;
+      --accent-hover: #6355e0;
+      --text:         #f0f0f5;
+      --muted:        #888899;
+      --danger:       #e05555;
+      --danger-hover: #c43e3e;
+      --success:      #4caf50;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* ---- header ---- */
+    .app-title {
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: -0.5rem;
+    }
+
+    /* ---- clock card ---- */
+    .clock-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 2rem 1.5rem;
+      text-align: center;
+    }
+
+    #clock-time {
+      font-family: 'Courier New', 'Courier', monospace;
+      font-size: clamp(3rem, 14vw, 5.5rem);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    #clock-date {
+      margin-top: 0.6rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    /* ---- card base ---- */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+
+    .card-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ---- add alarm form ---- */
+    .form-row {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .form-group label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+
+    .form-group input {
+      background: #12121a;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 1rem;
+      padding: 0.55rem 0.8rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .form-group input:focus {
+      border-color: var(--accent);
+    }
+
+    .form-group input[type="time"] {
+      font-family: 'Courier New', monospace;
+      width: 130px;
+    }
+
+    .form-group input[type="text"] {
+      flex: 1;
+      min-width: 130px;
+    }
+
+    .form-group.flex-grow {
+      flex: 1;
+    }
+
+    /* color-scheme hint for time picker */
+    input[type="time"] { color-scheme: dark; }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.6rem 1.2rem;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      width: 100%;
+      margin-top: 0.9rem;
+      padding: 0.75rem;
+      font-size: 1rem;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    /* ---- alarm list ---- */
+    .alarm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .alarm-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 1.2rem 0;
+    }
+
+    .alarm-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: #12121a;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      transition: border-color 0.2s;
+    }
+
+    .alarm-item.active {
+      border-color: var(--accent);
+    }
+
+    .alarm-item.fired {
+      opacity: 0.45;
+    }
+
+    .alarm-time {
+      font-family: 'Courier New', monospace;
+      font-size: 1.3rem;
+      font-weight: 700;
+      min-width: 70px;
+    }
+
+    .alarm-label {
+      flex: 1;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .alarm-status {
+      font-size: 0.7rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .btn-delete {
+      background: transparent;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: var(--danger);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0.3rem 0.55rem;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-delete:hover {
+      background: rgba(224,85,85,0.12);
+      border-color: var(--danger);
+    }
+
+    /* ---- notification banner ---- */
+    #notification {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(135deg, #3a2fa0, var(--accent));
+      color: #fff;
+      padding: 1.2rem 1.5rem;
+      z-index: 999;
+      display: none;
+      flex-direction: column;
+      gap: 0.8rem;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+      animation: slideDown 0.3s ease;
+    }
+
+    #notification.visible {
+      display: flex;
+    }
+
+    @keyframes slideDown {
+      from { transform: translateY(-100%); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+
+    .notif-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .notif-bell {
+      font-size: 1.6rem;
+      animation: ring 0.4s ease infinite alternate;
+    }
+
+    @keyframes ring {
+      from { transform: rotate(-15deg); }
+      to   { transform: rotate(15deg);  }
+    }
+
+    .notif-text h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .notif-text p {
+      font-size: 0.85rem;
+      opacity: 0.85;
+      margin-top: 0.1rem;
+    }
+
+    .notif-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+    }
+
+    .btn-snooze {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border-radius: 10px;
+      padding: 0.6rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .btn-snooze:hover { background: rgba(255,255,255,0.3); }
+
+    .btn-dismiss {
+      background: #fff;
+      color: var(--accent);
+      border-radius: 10px;
+      padding: 0.6rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .btn-dismiss:hover { background: #e8e8f5; }
+
+    @media (max-width: 400px) {
+      .form-group input[type="time"],
+      .form-group input[type="text"] { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <p class="app-title">Tonebell</p>
+
+    <!-- Clock -->
+    <div class="clock-card">
+      <div id="clock-time">00:00:00</div>
+      <div id="clock-date"></div>
+    </div>
+
+    <!-- Add Alarm -->
+    <div class="card">
+      <p class="card-title">Add Alarm</p>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="alarm-time">Time</label>
+          <input type="time" id="alarm-time">
+        </div>
+        <div class="form-group flex-grow">
+          <label for="alarm-label">Label (optional)</label>
+          <input type="text" id="alarm-label" placeholder="e.g. Wake up">
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="addAlarm()">+ Add Alarm</button>
+    </div>
+
+    <!-- Alarm List -->
+    <div class="card">
+      <p class="card-title">Alarms</p>
+      <div class="alarm-list" id="alarm-list">
+        <p class="alarm-empty">No alarms set.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Firing Notification -->
+  <div id="notification">
+    <div class="notif-info">
+      <div class="notif-bell">🔔</div>
+      <div class="notif-text">
+        <h2 id="notif-label">Alarm</h2>
+        <p id="notif-time"></p>
+      </div>
+    </div>
+    <div class="notif-buttons">
+      <button class="btn btn-snooze" onclick="snoozeAlarm()">Snooze 5 min</button>
+      <button class="btn btn-dismiss" onclick="dismissAlarm()">Dismiss</button>
+    </div>
+  </div>
+
+  <script>
+    // ---- State ----
+    let alarms = JSON.parse(localStorage.getItem('tonebell_alarms') || '[]');
+    let firingAlarm = null;
+    let audioCtx = null;
+    let beepInterval = null;
+
+    // ---- Clock ----
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function tick() {
+      const now = new Date();
+      document.getElementById('clock-time').textContent =
+        `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      document.getElementById('clock-date').textContent =
+        now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      checkAlarms(now);
+    }
+
+    setInterval(tick, 1000);
+    tick();
+
+    // ---- Audio ----
+    function playBeep() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc  = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+        osc.start(audioCtx.currentTime);
+        osc.stop(audioCtx.currentTime + 0.6);
+      } catch(e) {}
+    }
+
+    function startBeep() {
+      playBeep();
+      beepInterval = setInterval(playBeep, 1200);
+    }
+
+    function stopBeep() {
+      clearInterval(beepInterval);
+      beepInterval = null;
+      if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    }
+
+    // ---- Alarm Check ----
+    function checkAlarms(now) {
+      const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const ss   = now.getSeconds();
+      if (firingAlarm) return; // one at a time
+
+      for (const alarm of alarms) {
+        if (alarm.fired) continue;
+
+        if (alarm.snoozed) {
+          if (alarm.snoozeUntil && now.getTime() >= alarm.snoozeUntil) {
+            alarm.snoozed = false;
+            triggerAlarm(alarm);
+            return;
+          }
+          continue;
+        }
+
+        if (alarm.time === hhmm && ss === 0) {
+          triggerAlarm(alarm);
+          return;
+        }
+      }
+    }
+
+    function triggerAlarm(alarm) {
+      firingAlarm = alarm;
+      document.getElementById('notif-label').textContent = alarm.label || 'Alarm';
+      document.getElementById('notif-time').textContent  = alarm.time;
+      const notif = document.getElementById('notification');
+      notif.classList.add('visible');
+      startBeep();
+      renderAlarms();
+    }
+
+    function snoozeAlarm() {
+      if (!firingAlarm) return;
+      stopBeep();
+      firingAlarm.snoozed     = true;
+      firingAlarm.snoozeUntil = Date.now() + 5 * 60 * 1000;
+      firingAlarm = null;
+      document.getElementById('notification').classList.remove('visible');
+      saveAlarms();
+      renderAlarms();
+    }
+
+    function dismissAlarm() {
+      if (!firingAlarm) return;
+      stopBeep();
+      firingAlarm.fired   = true;
+      firingAlarm.snoozed = false;
+      firingAlarm = null;
+      document.getElementById('notification').classList.remove('visible');
+      saveAlarms();
+      renderAlarms();
+    }
+
+    // ---- Add / Delete ----
+    function addAlarm() {
+      const timeInput  = document.getElementById('alarm-time');
+      const labelInput = document.getElementById('alarm-label');
+      const time  = timeInput.value;
+      const label = labelInput.value.trim();
+
+      if (!time) { timeInput.focus(); return; }
+
+      // prevent duplicates at same time+label
+      const exists = alarms.some(a => a.time === time && (a.label || '') === label && !a.fired);
+      if (exists) {
+        timeInput.style.borderColor = 'var(--danger)';
+        setTimeout(() => { timeInput.style.borderColor = ''; }, 1200);
+        return;
+      }
+
+      alarms.push({ id: Date.now(), time, label, fired: false, snoozed: false, snoozeUntil: null });
+      alarms.sort((a, b) => a.time.localeCompare(b.time));
+      timeInput.value  = '';
+      labelInput.value = '';
+      saveAlarms();
+      renderAlarms();
+    }
+
+    function deleteAlarm(id) {
+      if (firingAlarm && firingAlarm.id === id) {
+        dismissAlarm();
+      }
+      alarms = alarms.filter(a => a.id !== id);
+      saveAlarms();
+      renderAlarms();
+    }
+
+    function saveAlarms() {
+      localStorage.setItem('tonebell_alarms', JSON.stringify(alarms));
+    }
+
+    // ---- Render ----
+    function renderAlarms() {
+      const list = document.getElementById('alarm-list');
+      if (!alarms.length) {
+        list.innerHTML = '<p class="alarm-empty">No alarms set.</p>';
+        return;
+      }
+
+      list.innerHTML = alarms.map(alarm => {
+        let statusHtml = '';
+        let extraClass = '';
+        if (alarm.fired) {
+          extraClass = 'fired';
+          statusHtml = '<span class="alarm-status" style="color:var(--muted)">Done</span>';
+        } else if (alarm.snoozed) {
+          statusHtml = '<span class="alarm-status">Snoozed</span>';
+        } else if (firingAlarm && firingAlarm.id === alarm.id) {
+          extraClass = 'active';
+          statusHtml = '<span class="alarm-status">Ringing!</span>';
+        }
+
+        return `
+          <div class="alarm-item ${extraClass}">
+            <span class="alarm-time">${alarm.time}</span>
+            <span class="alarm-label">${alarm.label ? escHtml(alarm.label) : '<em>No label</em>'}</span>
+            ${statusHtml}
+            <button class="btn-delete" onclick="deleteAlarm(${alarm.id})" title="Delete">✕</button>
+          </div>`;
+      }).join('');
+    }
+
+    function escHtml(s) {
+      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // Allow Enter key to add alarm
+    document.getElementById('alarm-label').addEventListener('keydown', e => {
+      if (e.key === 'Enter') addAlarm();
+    });
+    document.getElementById('alarm-time').addEventListener('keydown', e => {
+      if (e.key === 'Enter') addAlarm();
+    });
+
+    // Initial render
+    renderAlarms();
+  </script>
+</body>
+</html>
